@@ -1,0 +1,57 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum ProjectStatus {
+  UPLOADED
+  ANALYZING
+  EXTRACTING
+  SCRIPTING
+  VISUALIZATION
+  RENDERING
+  COMPLETED
+  FAILED
+}
+
+model Project {
+  id        String   @id @default(uuid())
+  userId    String   // For now, simple string. Could be linked to User model if auth added.
+  status    ProjectStatus @default(UPLOADED)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  error     String?
+  rawAnthropicOutput String? // Store raw JSON from Anthropic Step
+  rawExtractorOutput String? @db.Text // Store raw JSON from Extraction Step
+  rawStorytellerOutput String? @db.Text // Store raw JSON from Storytelling Step
+  
+  files     ProjectFiles?
+  segments  AnalysisSegment[]
+}
+
+model ProjectFiles {
+  id          String   @id @default(uuid())
+  csvPath     String
+  reportPath  String?
+  videoUrl    String?
+  
+  project     Project  @relation(fields: [projectId], references: [id])
+  projectId   String   @unique
+}
+
+model AnalysisSegment {
+  id            String   @id @default(uuid())
+  part          Int      // 1 to 5
+  transcript    String   @db.Text
+  visualPrompt  String   @db.Text
+  imageUrl      String?
+  
+  project       Project  @relation(fields: [projectId], references: [id])
+  projectId     String
+
+  @@unique([projectId, part])
+}

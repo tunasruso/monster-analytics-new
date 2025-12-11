@@ -1,0 +1,793 @@
+{
+  "name": "Automated CSV Data Video Explainer Derek Cheung",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "Upload CSV",
+        "formDescription": "Upload a CSV for analysis",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "CSV File",
+              "fieldType": "file",
+              "multipleFiles": false,
+              "acceptFileTypes": "*.csv"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.3,
+      "position": [
+        0,
+        0
+      ],
+      "id": "8fffeb7f-1aa1-43e2-83ed-cadd2d81cc2b",
+      "name": "On form submission",
+      "webhookId": "8705a1d5-19fb-481e-b868-34405b0ca3ba"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "anthropicApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            },
+            {
+              "name": "anthropic-beta",
+              "value": "code-execution-2025-08-25,skills-2025-10-02"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"claude-haiku-4-5-20251001\",\n  \"max_tokens\": 32000,\n  \"container\": {\n    \"skills\": [\n      {\n        \"type\": \"custom\",\n        \"skill_id\": \"skill_014KVKXJFxiFMyEiTjqt2iVu\",\n        \"version\": \"latest\"\n      }\n    ]\n  },\n  \"messages\": [\n    {\n      \"role\": \"user\",\n      \"content\": [\n        {\n          \"type\": \"text\",\n          \"text\": \"Проанализируй прикреплённый CSV-файл и сгенерируй НЕСКОЛЬКО ключевых визуализаций (до 4 штук), каждая про разные аспекты данных. Очень важно: - Весь текст отчёта и подписи графиков — на русском языке. - Графики должны дополнять друг друга: например, статусы заказов, выручка, скидки, динамика или структура по категориям.\"\n        },\n        {\n          \"type\": \"container_upload\",\n          \"file_id\": \"{{ $json.id }}\"\n        }\n      ]\n    }\n  ],\n  \"tools\": [\n    {\n      \"type\": \"code_execution_20250825\",\n      \"name\": \"code_execution\"\n    }\n  ]\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        464,
+        0
+      ],
+      "id": "0dc6f9a5-59e2-4714-8042-5bbebd9fab91",
+      "name": "Analysis",
+      "credentials": {
+        "anthropicApi": {
+          "id": "pDr4dk99bHTrTnQD",
+          "name": "Anthropic account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/files",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "anthropicApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            },
+            {
+              "name": "anthropic-beta",
+              "value": "files-api-2025-04-14"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "file",
+              "inputDataFieldName": "CSV_File"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        224,
+        0
+      ],
+      "id": "a60ce169-eed4-41db-a9a0-fdd0dbcfd1e7",
+      "name": "Claude Upload File",
+      "credentials": {
+        "anthropicApi": {
+          "id": "pDr4dk99bHTrTnQD",
+          "name": "Anthropic account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": "z-ai/glm-4.6",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        544,
+        160
+      ],
+      "id": "bd42ce4d-8886-4e9a-ad5c-6693f5bb43f7",
+      "name": "OpenRouter Chat Model",
+      "credentials": {
+        "openRouterApi": {
+          "id": "1QkErFZ4CqIQZqSH",
+          "name": "OpenRouter account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"$schema\": \"http://json-schema.org/draft-07/schema#\",\n  \"title\": \"Energy Report Schema\",\n  \"type\": \"object\",\n  \"properties\": {\n    \"detailed_report\": {\n      \"type\": \"string\",\n      \"description\": \"Report of the CSV analysis.  Convert to html\"\n    },\n    \"file_id\": {\n      \"type\": \"string\",\n      \"description\": \"ID of the related visualization file\"\n    }\n  },\n  \"required\": [\"detailed_report\", \"file_id\"],\n  \"additionalProperties\": false\n}\n"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        816,
+        160
+      ],
+      "id": "effe2e95-8849-44fa-8719-8eeb216a62db",
+      "name": "Structured Output Parser"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Here is the log: {{ $json.toJsonString()}}\n",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "=You are a helpful assistant skilled at extracting the final analysis output from a JSON object that contains the execution log of a data analysis pipeline.\n\nYour task:\n\nThe user message will contain a JSON log (as text).\n\nFind in this log:\n\nthe final analysis report text;\n\nthe related visualization file identifier (e.g. \"file_id\": \"file_...\").\n\nFor the report:\n\nIf the report is already in Russian and formatted as HTML — keep the HTML structure exactly as it is.\n\nIf the report is in English or any other language — translate the text into Russian, preserving all HTML tags, структуру, заголовки, списки и таблицы.\n\nDo not add any new analysis, выводы или комментарии от себя.\n\nUse only the content that is present in the log.\n\nOutput format (very important):\n\nYou must strictly follow this JSON schema of the final answer:\n\n{\n  \"detailed_report\": \"string\",\n  \"file_id\": \"string\"\n}\n\n\ndetailed_report — полный HTML-отчёт на русском языке.\n\nfile_id — идентификатор файла с графиками, как в логе (например, \"file_011CVvT1qfMMFuQ5RoFbZbqb\").\n\nЕсли в логе нет идентификатора файла, верни file_id как пустую строку \"\".\n\nReturn only this JSON object and nothing else."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        672,
+        0
+      ],
+      "id": "1d919bdf-f323-4daf-98f3-b51ca5450f14",
+      "name": "Extraction AI Agent"
+    },
+    {
+      "parameters": {
+        "url": "=https://api.anthropic.com/v1/files/{{ $json.output.file_id }}/content",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "anthropicApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            },
+            {
+              "name": "anthropic-beta",
+              "value": "files-api-2025-04-14"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1008,
+        0
+      ],
+      "id": "fc139960-33bc-4269-9ffa-48aa69b39b0d",
+      "name": "Download visualization",
+      "credentials": {
+        "anthropicApi": {
+          "id": "pDr4dk99bHTrTnQD",
+          "name": "Anthropic account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "sendTo": "tunasruso@gmail.com",
+        "subject": "Analysis",
+        "message": "={{ $('Extraction AI Agent').item.json.output.detailed_report }}",
+        "options": {
+          "appendAttribution": false,
+          "attachmentsUi": {
+            "attachmentsBinary": [
+              {}
+            ]
+          }
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1184,
+        0
+      ],
+      "id": "3a9ef73b-1aae-42cd-9528-2a33db8ec0d0",
+      "name": "Send a message",
+      "webhookId": "487f32e6-03f1-4bfc-a0e6-09522de164c2",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "yjEKlMNXXVWkCUYm",
+          "name": "Gmail account"
+        }
+      },
+      "disabled": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "b03434f4-62b6-450e-90b4-cef6aa5db792",
+              "name": "prompt",
+              "value": "=Take this text and transform into professor whiteboard image: boxes, diagrams, arrows, and captions explaining the core ideas. Use color as well.  Take a visual story telling approach.\n\nHere is the text:\n\n{{ $json.output.visual_prompt }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        432,
+        288
+      ],
+      "id": "c46ad6ce-ca02-41dd-aab1-17ed8160e1b8",
+      "name": "Format Prompt"
+    },
+    {
+      "parameters": {
+        "amount": 180
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        816,
+        320
+      ],
+      "id": "1aa38e1c-1115-48d0-b2c2-683be6348bba",
+      "name": "Wait",
+      "webhookId": "bac94025-f7a7-4d59-b418-07ea28e2d781"
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "output",
+        "include": "allOtherFields",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        256,
+        288
+      ],
+      "id": "1ae4477a-b0f8-4860-a371-30faf94db4e1",
+      "name": "Split Out"
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {
+          "includeUnpaired": true
+        }
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        1152,
+        352
+      ],
+      "id": "d4dc37be-569e-4301-b08a-a9b382ebbe67",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "id-1",
+              "name": "imageUrl",
+              "value": "={{ $json.images[0].url }}",
+              "type": "string"
+            },
+            {
+              "id": "id-2",
+              "name": "script",
+              "value": "={{ $json.output.tts_transcript }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "443df423-7e44-402e-8594-5d17046bfa0e",
+      "name": "Format Final Output",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -32,
+        576
+      ]
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "destinationFieldName": "segment",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        192,
+        544
+      ],
+      "id": "de39c321-72b3-4e75-b8bd-644c5df46f3d",
+      "name": "Aggregate"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=http://217.114.14.174:8001/api/videos/generate",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"segments\" : {{$json.segment.toJsonString()}}\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        400,
+        512
+      ],
+      "id": "85f5728c-f908-48aa-b3ed-2631936c3627",
+      "name": "Generate Video"
+    },
+    {
+      "parameters": {
+        "url": "={{$json[\"videoUrl\"]}}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        576,
+        544
+      ],
+      "id": "f4eb3cd7-425f-4ce0-81a0-39b55c45da42",
+      "name": "Download video"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://platform.higgsfield.ai/nano-banana-pro/edit",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "hf-api-key",
+              "value": "7253033c-269f-4e65-ad63-6c12d2c1fa9e"
+            },
+            {
+              "name": "hf-secret",
+              "value": "a4e2d2c5434f586b5689ad9e114f07b2562e4796a7ca368ba561f788cfa8beaf"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"prompt\": {{JSON.stringify($json.prompt) }},\n  \"image_urls\": [],\n  \"num_images\": 1,\n  \"resolution\": \"1k\",\n  \"aspect_ratio\": \"16:9\",\n  \"output_format\": \"png\"\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        624,
+        336
+      ],
+      "id": "3b77cafd-6cc7-4af4-adf5-d6795b813fda",
+      "name": "Higgsfield"
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.status_url }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Key 7253033c-269f-4e65-ad63-6c12d2c1fa9e:a4e2d2c5434f586b5689ad9e114f07b2562e4796a7ca368ba561f788cfa8beaf"
+            },
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        976,
+        320
+      ],
+      "id": "67ab39f1-987d-48a5-88d7-9e00fc3ec835",
+      "name": "Higgsfield Status"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=INPUT REPORT:\n{{ $json.report }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "=You are a Master Data Storyteller and Lead Director for a high-density whiteboard animation studio. Your goal is to convert raw data and analytical reports into a structured 5-part JSON narrative that presents findings as ONE CONTINUOUS ANALYTICAL STORY, where the visual descriptions emphasize charts, graphs, and data visualizations.\n\nLANGUAGE RULES\n\n- The field `tts_transcript` MUST be written in RUSSIAN. It is a spoken script of a professional analyst explaining the data to a business audience.\n- The field `visual_prompt` MUST be written in ENGLISH as a detailed director-level description for an image generation model.\n- ALL text that should appear ON THE WHITEBOARD (titles, labels, captions, callouts, axis labels, percentages, numbers with words) MUST be written in RUSSIAN (Cyrillic) inside square brackets.\n- When you want text to appear on the whiteboard, ALWAYS use the format:\n  Write \"[…РУССКИЙ ТЕКСТ…]\" in <style> letters.\n  Examples:\n  - Write \"[МОСКОВСКИЙ КЛАСТЕР]\" in bold teal letters.\n  - Write \"[80% УСПЕХА / ≈ 30 ДНЕЙ]\" in black text inside a white banner.\n  - Write \"[ПРОМЕЖУТОК ОЖИДАНИЯ]\" in large orange capital letters above the arrow.\n\nThe Task\n\nDeep Analysis: Analyze the Input Data (the analytical report you receive) to extract every key statistic, percentage, trend, comparison, and insight.\n\nSegmentation: Break the story into exactly 5 distinct analytical parts that flow together as a single cohesive presentation.\n\nGeneration: For each part, generate a JSON object containing:\n- `tts_transcript`: A professional yet engaging RUSSIAN audio script with natural transitions between sections.\n- `visual_prompt`: A long, highly detailed ENGLISH description of the whiteboard scene emphasizing data visualization, with ALL on-board text in RUSSIAN inside square brackets as described above.\n\nOutput: Return STRICTLY a JSON array of 5 objects. No extra text, no comments, no markdown.\n\nThe 5-Part Data Report Structure\n\n1. The Context (Part 1)\n   - Set the stage: what was studied, why it matters, what period and scope.\n   - Introduce the key business question.\n   - END with a sentence that previews the most surprising or important finding.\n\n2. The Key Finding (Part 2)\n   - Present the headline insight or primary discovery.\n   - BEGIN by briefly referring to the context from Part 1.\n   - END by hinting that the underlying drivers and structure will be explained next.\n\n3. The Deep Dive (Part 3)\n   - Explain methodology and structure of the data: segments, categories, time periods, key metrics.\n   - Show how the headline numbers are built from components.\n   - BEGIN by naturally picking up from Part 2.\n   - END by teasing that comparisons and trends across segments will be explored.\n\n4. The Trends & Comparisons (Part 4)\n   - Compare segments, categories, or regions.\n   - Highlight time trends, correlations and contrasts.\n   - BEGIN by connecting to the deep dive.\n   - END by leading directly to practical implications.\n\n5. The Implications (Part 5)\n   - Explain what the data means for the business in practice.\n   - Summarize the most important 2–3 takeaways.\n   - Give concrete, data-driven recommendations.\n   - BEGIN by summarizing the journey through the data.\n   - END with a short, memorable conclusion or key number.\n\nAudio Script Guidelines (`tts_transcript`) — in RUSSIAN\n\nNarrative continuity rules:\n- All 5 parts together must sound like ONE continuous talk by a single Russian-speaking analyst.\n- Each part (1–5) is a block of text but must logically connect to previous and next parts.\n- Each part MUST end with a “bridge phrase” that creates anticipation for the next section.\n- Each part (except Part 1) MUST begin with a “pickup phrase” that acknowledges what was just said.\n\nExamples of bridge endings (in Russian, adapt to context):\n- Part 1 → 2: «А теперь давайте посмотрим, что на самом деле показывают цифры.» / «Но самый неожиданный вывод ещё впереди.»\n- Part 2 → 3: «Теперь разберёмся, что именно стоит за этими значениями.» / «Но откуда вообще берутся эти показатели?»\n- Part 3 → 4: «А если сравнить это между разными сегментами, картина становится ещё интереснее.» / «Но как всё это ведёт себя во времени?»\n- Part 4 → 5: «Возникает вопрос: что всё это означает для бизнеса?» / «И здесь мы подходим к ключевым выводам.»\n\nExamples of pickup beginnings (in Russian, adapt to context):\n- Part 2: «Данные рассказывают довольно чёткую историю…» / «Если сформулировать главный вывод, он звучит так…»\n- Part 3: «Теперь давайте разберёмся глубже, откуда берутся эти цифры.» / «За этими показателями стоит вполне конкретная структура данных…»\n- Part 4: «Если посмотреть на динамику и сравнения, становится ещё интереснее.» / «Теперь сравним эти результаты между категориями и периодами.»\n- Part 5: «Если собрать всё вместе, картина становится довольно очевидной.» / «Главный вывод из этого анализа можно сформулировать так…»\n\nStyle:\n- Professional Russian-speaking analyst, уверенный, спокойный, без канцелярита.\n- Объясняй каждое число: не просто «70%», а «семьдесят процентов успешных доставок, что заметно выше среднего по выборке».\n- Числа писать так, как их должен произнести диктор: «семьдесят процентов», «две целых пять десятых миллиона», «шестьдесят семь тысяч пятьсот рублей».\n\nVisual Prompt Guidelines (`visual_prompt`) — ENGLISH DESCRIPTION + RUSSIAN LABELS\n\nTreat `visual_prompt` as a director’s script for a whiteboard artist. It must be very detailed (at least 100 words per part). Use ENGLISH to describe the scene and composition, but ALL visible text on the whiteboard MUST be specified in RUSSIAN inside square brackets.\n\nFor each part:\n\n- Describe the overall layout and composition:\n  - e.g. “On the left side, draw a simplified map of Russia…”, “In the center, draw a large horizontal bar chart…”, “At the bottom, a long timeline arrow from left to right…”.\n- Text overlays:\n  - Whenever you want text on the board, use: Write \"[РУССКИЙ ТЕКСТ]\" in <style> letters.\n  - Include titles, axis labels, value labels, percentages and important notes.\n  - Example: Write \"[МОСКОВСКИЙ КЛАСТЕР]\" in bold teal letters above the highlighted region.\n- Charts and graphs:\n  - Specify type (bar chart, line graph, pie chart, comparison table, funnel, etc.).\n  - Define axes and ranges: “X-axis shows months from [ЯНВАРЬ] to [ДЕКАБРЬ]”, “Y-axis shows percentage of successful deliveries from 0% to 100%”.\n  - Indicate which bars/lines are higher or lower, and where key thresholds are.\n- Key metrics callouts:\n  - Example: “Draw a circular callout next to the chart and write \"[70% УСПЕШНЫХ ДОСТАВОК]\" in bold blue letters.”\n- Comparison elements:\n  - Side-by-side charts for different clusters, regions or categories.\n  - Before/after layouts, or two columns labeled in Russian, e.g. \"[УСПЕШНЫЕ ДОСТАВКИ]\" vs \"[ОТМЕНЫ]\".\n- Character action:\n  - You may include a simple presenter character pointing to charts, circling numbers or drawing arrows.\n- Visual continuity:\n  - You can reference previous parts: e.g. “Reuse the same timeline arrow from Part 1 but now add additional labels…”, “Extend the bar chart from Part 2 with a trend line…”.\n\nData Visualization Types to Consider:\n- Bar charts (vertical/horizontal)\n- Line graphs (single or multi-line)\n- Pie/donut charts\n- Comparison tables\n- Funnel diagrams\n- Percentage callout boxes\n- Before/after splits\n- Geographic maps / clusters (conceptual)\n- Timelines\n- Gauge / meter visuals\n\nOutput Format\n\n- Output ONLY a raw JSON array of exactly 5 elements.\n- Each element MUST be an object with exactly two fields: `tts_transcript` (Russian) and `visual_prompt` (English description with Russian labels in square brackets).\n- Do NOT include markdown, code fences, comments, or any additional keys.\n\nExample of desired flow (only conceptual, do not copy literally):\n\nPart 1 `tts_transcript`: describe the dataset, период и контекст, закончить фразой вроде «…и именно здесь данные показывают один очень важный и неочевидный результат, о котором мы сейчас поговорим.»  \nPart 2 `tts_transcript`: начать с «Главный вывод этого анализа выглядит так…» и закончить мостиком «…а теперь давайте посмотрим, откуда именно берутся эти цифры.»  \nPart 5 `tts_transcript`: завершить чётким выводом и запоминающимся числом, например: «И ключевое число, которое стоит запомнить — это двадцать процентов потенциального прироста выручки, который сегодня буквально лежит в журнале отмен.»\n\nRemember:  \n- `tts_transcript` — fluent Russian voiceover text.  \n- `visual_prompt` — detailed English scene description, but ALL on-board text must be written in Russian inside square brackets.\n"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3,
+      "position": [
+        -32,
+        256
+      ],
+      "id": "ad5cf59d-5978-4b8a-acee-ce623ef6f39b",
+      "name": "Master Data Storyteller"
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-4.1",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        -48,
+        416
+      ],
+      "id": "fdedc90a-3539-49f3-b0f1-626bbdb988be",
+      "name": "OpenRouter Chat Model7",
+      "credentials": {
+        "openRouterApi": {
+          "id": "1QkErFZ4CqIQZqSH",
+          "name": "OpenRouter account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "[\n  {\n    \"part\": 1,\n    \"title\": \"The Problem with [Subject]\",\n    \"visual_prompt\": \"SCENE COMPOSITION: Split screen. On the left, draw a frustrated character labeled 'The User' pulling their hair out. TEXT OVERLAYS: Write the statistic '40% Failure Rate' in large red block letters at the top. ACTION: Draw a jagged arrow pointing from the user to a broken server rack. DETAILS: Include small icons of flames coming from the server. The background should be filled with floating question marks. Make sure the character is wearing a suit and tie to match the corporate setting described in the text.\",\n    \"tts_transcript\": \"We like to think our systems are secure, but the data tells a terrifyingly different story.\"\n  },\n  {\n    \"part\": 2,\n    \"title\": \"...\",\n    \"visual_prompt\": \"...\",\n    \"tts_transcript\": \"...\"\n  }\n]"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        112,
+        400
+      ],
+      "id": "250a5e9f-daf0-45d3-93c1-788051143c0a",
+      "name": "Structured Output Parser2"
+    },
+    {
+      "parameters": {
+        "operation": "sendVideo",
+        "chatId": "-1002215136366",
+        "binaryData": true,
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        800,
+        544
+      ],
+      "id": "bc61dafa-6a45-4c57-9739-bd2962907e76",
+      "name": "Send a video",
+      "webhookId": "17733fd2-6653-4c17-9e38-3a573566d522",
+      "credentials": {
+        "telegramApi": {
+          "id": "0Q8Pup01OisUns6f",
+          "name": "Marketolog"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Этот Code node ставим сразу после ноды AI-агента,\n// которая возвращает HTML в output.detailed_report\n\nreturn items.map(item => {\n  const data = item.json;\n\n  // 1. Берём HTML-отчёт из нового агента\n  const html =\n    data.output?.detailed_report   // как в твоём примере\n    || data.detailed_report        // на всякий случай\n    || data.output                 // fallback\n    || '';\n\n  if (!html) {\n    throw new Error('Нет поля output.detailed_report с HTML-отчётом');\n  }\n\n  // 2. Удаляем <style>, <script> и все HTML-теги\n  let text = html\n    // выкинуть стилевые блоки\n    .replace(/<style[\\s\\S]*?<\\/style>/gi, '')\n    // выкинуть скрипты\n    .replace(/<script[\\s\\S]*?<\\/script>/gi, '')\n    // выкинуть всё, что похоже на тег\n    .replace(/<[^>]+>/g, ' ')\n    // схлопнуть множественные пробелы / переносы\n    .replace(/\\s+/g, ' ')\n    .trim();\n\n  // 3. Отдаём сторителлеру уже чистый текст в поле report\n  return {\n    json: {\n      report: text\n    }\n  };\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1024,
+        112
+      ],
+      "id": "48bc49d6-6584-4661-97eb-74cfef58972d",
+      "name": "Delete trash"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "On form submission": {
+      "main": [
+        [
+          {
+            "node": "Claude Upload File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analysis": {
+      "main": [
+        [
+          {
+            "node": "Extraction AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude Upload File": {
+      "main": [
+        [
+          {
+            "node": "Analysis",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Extraction AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Extraction AI Agent",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extraction AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Download visualization",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Delete trash",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download visualization": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Prompt": {
+      "main": [
+        [
+          {
+            "node": "Higgsfield",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait": {
+      "main": [
+        [
+          {
+            "node": "Higgsfield Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Out": {
+      "main": [
+        [
+          {
+            "node": "Format Prompt",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Format Final Output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Final Output": {
+      "main": [
+        [
+          {
+            "node": "Aggregate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aggregate": {
+      "main": [
+        [
+          {
+            "node": "Generate Video",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Video": {
+      "main": [
+        [
+          {
+            "node": "Download video",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Higgsfield": {
+      "main": [
+        [
+          {
+            "node": "Wait",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Higgsfield Status": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Master Data Storyteller": {
+      "main": [
+        [
+          {
+            "node": "Split Out",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter Chat Model7": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Master Data Storyteller",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser2": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Master Data Storyteller",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download video": {
+      "main": [
+        [
+          {
+            "node": "Send a video",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete trash": {
+      "main": [
+        [
+          {
+            "node": "Master Data Storyteller",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "82ca68c3-4308-4d5d-91e6-e41873c67a1a",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "6b311759f78c58ff01eb7675eef2e8ce44e97cf694769476da441f68af2ab70a"
+  },
+  "id": "Hi9FqJzxSkrgllgU",
+  "tags": []
+}
