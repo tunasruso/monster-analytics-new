@@ -42,22 +42,34 @@ export class AnalyzeService {
             let stdoutData = '';
             let stderrData = '';
 
+            const projectDir = path.join(outputDir, job_id);
+            if (!fs.existsSync(projectDir)) {
+                fs.mkdirSync(projectDir, { recursive: true });
+            }
+
+            const debugLogPath = path.join(projectDir, 'debug.log');
+            // Clear or create log file
+            fs.writeFileSync(debugLogPath, `[System] Starting Analysis Job ${job_id}...\n`);
+
             pythonProcess.stdout.on('data', (data) => {
                 const chunk = data.toString();
                 console.log(`[Python STDOUT] ${chunk}`);
                 stdoutData += chunk;
+                fs.appendFileSync(debugLogPath, chunk);
             });
 
             pythonProcess.stderr.on('data', (data) => {
                 const chunk = data.toString();
                 console.error(`[Python STDERR] ${chunk}`);
                 stderrData += chunk;
+                fs.appendFileSync(debugLogPath, `[STDERR] ${chunk}`);
             });
 
             pythonProcess.on('error', (err) => {
                 this.logger.error('Failed to start python process', err);
                 const errorLogPath = path.join(outputDir, 'spawn_error.log');
                 fs.writeFileSync(errorLogPath, `Spawn Error: ${err.message}`);
+                fs.appendFileSync(debugLogPath, `[CRITICAL] Spawn Error: ${err.message}\n`);
                 resolve({
                     summary_text: '',
                     charts: [],

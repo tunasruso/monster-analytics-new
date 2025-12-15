@@ -53,25 +53,18 @@ export class ProjectsService {
         const path = require('path');
         let uploadsDir = path.join(process.cwd(), 'uploads', 'output', id);
 
-        // console.log(`[getProjectFiles] Scanning directory (Primary): ${uploadsDir}`);
-
         if (!fs.existsSync(uploadsDir)) {
-            // console.log(`[getProjectFiles] Primary directory missing: ${uploadsDir}`);
             // Fallback to legacy path
             const legacyDir = path.join(process.cwd(), 'public', 'uploads', id);
-            // console.log(`[getProjectFiles] Checking Legacy: ${legacyDir}`);
 
             if (fs.existsSync(legacyDir)) {
-                // console.log(`[getProjectFiles] Found in Legacy: ${legacyDir}`);
                 uploadsDir = legacyDir;
             } else {
-                // console.log(`[getProjectFiles] Directory does not exist in Primary or Legacy.`);
                 return [];
             }
         }
 
         const files = fs.readdirSync(uploadsDir);
-        // console.log(`[getProjectFiles] Found ${files.length} files:`, files);
         return files.map(filename => {
             const ext = path.extname(filename).toLowerCase();
             let type = 'unknown';

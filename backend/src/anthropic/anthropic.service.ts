@@ -106,19 +106,35 @@ export class AnthropicService {
         };
 
         try {
-            const response = await firstValueFrom(
-                this.httpService.post(`${this.apiUrl}/messages`, payload, { headers })
-            );
+            const maxRetries = 3;
+            let lastError;
 
-            // Extract text from response
-            const content = response.data.content;
-            let summary_text = '';
-            if (Array.isArray(content)) {
-                summary_text = content.map(c => c.text).filter(t => t).join('\n');
-            } else {
-                summary_text = JSON.stringify(content);
+            for (let attempt = 1; attempt <= maxRetries; attempt++) {
+                try {
+                    const response = await firstValueFrom(
+                        this.httpService.post(`${this.apiUrl}/messages`, payload, { headers })
+                    );
+
+                    // Extract text from response
+                    const content = response.data.content;
+                    let summary_text = '';
+                    if (Array.isArray(content)) {
+                        summary_text = content.map(c => c.text).filter(t => t).join('\n');
+                    } else {
+                        summary_text = JSON.stringify(content);
+                    }
+                    return { summary_text, raw_output: response.data };
+
+                } catch (error) {
+                    lastError = error;
+                    this.logger.warn(`Anthropic API request failed (Attempt ${attempt}/${maxRetries}): ${error.message}`);
+                    if (attempt < maxRetries) {
+                        const delay = Math.pow(2, attempt) * 1000; // Exponential backoff: 2s, 4s, 8s
+                        await new Promise(resolve => setTimeout(resolve, delay));
+                    }
+                }
             }
-            return { summary_text, raw_output: response.data };
+            throw lastError;
         } catch (error) {
             this.logger.error('Failed to send message to Anthropic', error.response?.data || error.message);
             throw error;

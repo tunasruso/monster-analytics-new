@@ -68,6 +68,12 @@ export class ProjectsController {
             if (fs.existsSync(legacyPath)) {
                 filePath = legacyPath;
             } else {
+                // If demanding debug.log but it doesn't exist yet, return a waiting message instead of error
+                if (filename === 'debug.log') {
+                    res.set('Content-Type', 'text/plain');
+                    res.send('Connecting to job log...');
+                    return;
+                }
                 throw new BadRequestException('File not found');
             }
         }

@@ -44,33 +44,21 @@ Example format:
     `;
 
         const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 60000); // 60s timeout
+        const timeoutId = setTimeout(() => controller.abort(), 180000); // 180s timeout (increased for Storyteller)
 
         try {
-            const response = await fetch(`${this.baseUrl}/chat/completions`, {
-                signal: controller.signal,
-                method: 'POST',
-                headers: {
-                    'Authorization': `Bearer ${this.apiKey}`,
-                    'Content-Type': 'application/json',
-                    'HTTP-Referer': 'https://monster-analytics.com', // Optional
-                },
-                body: JSON.stringify({
-                    model: 'openai/gpt-5.1',
-                    messages: [
-                        { role: 'system', content: 'You are a helpful assistant that outputs JSON.' },
-                        { role: 'user', content: prompt }
-                    ],
-                    response_format: { type: 'json_object' }
-                })
-            });
+            const payload = {
+                model: 'openai/gpt-5',
+                messages: [
+                    { role: 'system', content: 'You are a helpful assistant that outputs JSON.' },
+                    { role: 'user', content: prompt }
+                ],
+                response_format: { type: 'json_object' }
+            };
+
+            const data = await this.callWithFallback(payload, 'Storyteller', controller.signal);
             clearTimeout(timeoutId);
 
-            if (!response.ok) {
-                throw new Error(`OpenRouter API error: ${response.statusText}`);
-            }
-
-            const data = await response.json();
             const content = data.choices[0].message.content;
 
             try {
@@ -141,36 +129,24 @@ ${JSON.stringify(schema, null, 2)}
 `;
 
         const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 60000);
+        const timeoutId = setTimeout(() => controller.abort(), 180000); // 180s timeout
 
         try {
-            const response = await fetch(`${this.baseUrl}/chat/completions`, {
-                signal: controller.signal,
-                method: 'POST',
-                headers: {
-                    'Authorization': `Bearer ${this.apiKey}`,
-                    'Content-Type': 'application/json',
-                    'HTTP-Referer': 'https://monster-analytics.com',
-                },
-                body: JSON.stringify({
-                    model: 'openai/gpt-5.1',
-                    messages: [
-                        { role: 'system', content: systemPrompt },
-                        { role: 'user', content: `Here is the log: ${rawLog}` }
-                    ],
-                    // OpenRouter/OpenAI usually supports json_object. 
-                    // For strict schema enforcement we can try 'json_schema' if supported, 
-                    // but 'json_object' with a strong prompt is often safer across varied models unless we are sure of headers.
-                    response_format: { type: 'json_object' }
-                })
-            });
+            const payload = {
+                model: 'openai/gpt-5',
+                messages: [
+                    { role: 'system', content: systemPrompt },
+                    { role: 'user', content: `Here is the log: ${rawLog}` }
+                ],
+                // OpenRouter/OpenAI usually supports json_object. 
+                // For strict schema enforcement we can try 'json_schema' if supported, 
+                // but 'json_object' with a strong prompt is often safer across varied models unless we are sure of headers.
+                response_format: { type: 'json_object' }
+            };
+
+            const data = await this.callWithFallback(payload, 'Extraction', controller.signal);
             clearTimeout(timeoutId);
 
-            if (!response.ok) {
-                throw new Error(`OpenRouter API error (Extraction): ${response.statusText}`);
-            }
-
-            const data = await response.json();
             const content = data.choices[0].message.content;
 
             try {
@@ -183,6 +159,46 @@ ${JSON.stringify(schema, null, 2)}
         } catch (error) {
             this.logger.error('Error extracting report', error);
             throw error;
+        }
+    }
+    private async callWithFallback(payload: any, operationName: string, signal: AbortSignal): Promise<any> {
+        const preferredModel = payload.model;
+        const fallbackModel = 'openai/gpt-4o';
+
+        // Helper to perform the fetch
+        const performFetch = async (model: string) => {
+            const currentPayload = { ...payload, model };
+            const response = await fetch(`${this.baseUrl}/chat/completions`, {
+                signal,
+                method: 'POST',
+                headers: {
+                    'Authorization': `Bearer ${this.apiKey}`,
+                    'Content-Type': 'application/json',
+                    'HTTP-Referer': 'https://monster-analytics.com',
+                },
+                body: JSON.stringify(currentPayload)
+            });
+
+            if (!response.ok) {
+                // If 403/404/400, throw specific error to trigger fallback
+                if ([400, 403, 404].includes(response.status)) {
+                    throw new Error(`MODEL_UNAVAILABLE: ${response.statusText}`);
+                }
+                throw new Error(`OpenRouter API error: ${response.statusText}`);
+            }
+            return response.json();
+        };
+
+        try {
+            // Attempt 1: Preferred Model
+            return await performFetch(preferredModel);
+        } catch (error) {
+            if (error.message.includes('MODEL_UNAVAILABLE')) {
+                this.logger.warn(`Preferred model ${preferredModel} failed (${error.message}). Falling back to ${fallbackModel}.`);
+                // Attempt 2: Fallback Model
+                return await performFetch(fallbackModel);
+            }
+            throw error; // Re-throw other errors
         }
     }
 }

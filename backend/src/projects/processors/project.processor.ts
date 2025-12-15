@@ -218,11 +218,12 @@ export class ProjectProcessor extends WorkerHost {
         }
 
         // Ensure job data is updated (for debugging/persistence)
-        // Note: job.update is causing TS error and is not strictly needed for Flow values (return value is used).
-        // await job.update({ ...job.data, segments });
-        this.logger.log(`[handleStorytelling] Completed. Returning ${segments.length} segments.`);
-        this.logger.log('SUCCESS: Storytelling job finished, ready for next step.');
-        return { projectId, segments };
+        // We return the full data object so the next step in the flow (Visualization) receives it.
+        const outputData = { ...job.data, projectId, segments };
+
+        this.logger.log(`[Flow Status] SCRIPTING job (Storyteller) finished. Segments generated: ${segments.length}. Flow should advance to IMAGE_GENERATION.`);
+
+        return outputData;
     }
 
     // --- STEP 3: VISUALIZATION ---
